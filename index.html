@@ -454,7 +454,7 @@
             line-height: 1.4;
         }
         .time-difference.on-time {
-            color: var(--brand-navy);
+            color: #14572b;
         }
         .time-difference.red {
             color: red;
@@ -806,6 +806,7 @@
         .record-label { display:block; color:var(--app-muted); font-size:12px; font-weight:600; line-height:1.4; }
         .record-tee-time { display:block; color:var(--brand-navy); font-size:25px; line-height:1.2; font-variant-numeric:tabular-nums; }
         .record-late { padding:5px 8px; border-radius:8px; background:#fbe8e8; color:#842020; font-size:14px; }
+        .record-late.on-time { background:#bdebc9; color:#14572b; }
         .record-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
         .record-fields > div, .record-notes { padding:8px 10px; border-radius:8px; background:var(--app-surface); }
         .record-fields dd { margin:2px 0 0; font-size:15px; font-weight:600; overflow-wrap:anywhere; }
@@ -1478,18 +1479,24 @@
             return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
         }
 
-        function getDelayObservation() {
+        function formatLateDuration(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 1) return '<1m';
+            if (minutes < 60) return `${minutes}m`;
+            return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+        }
+
+        function getPaceObservation() {
             const clock = getCourseClock();
             if (calculation?.day !== clock.day) return null;
             const delay = clock.time - calculation.selectedEnd;
-            if (delay <= 0) return null;
             return {
                 day: clock.day,
                 mode: calculation.mode,
                 start_hole: calculation.schedule[0].hole,
                 tee_time: calculation.teeTime,
                 hole: calculation.selectedHole,
-                delay_seconds: Math.max(1, Math.floor(delay / 1000))
+                delay_seconds: delay > 0 ? Math.min(86400, Math.max(1, Math.floor(delay / 1000))) : null
             };
         }
 
@@ -1506,12 +1513,15 @@
             const durationLabel = formatPaceDuration(Math.abs(timeDifference) / 1000);
             const isLate = timeDifference > 0;
             const progress = getExpectedProgress(calculation.schedule, now);
-            const lateLabel = `Atrasado ${durationLabel}`;
+            const lateLabel = `Atrasado +${formatLateDuration(timeDifference / 1000)}`;
             timeDifferenceDiv.textContent = isLate ? lateLabel : progress.state === 'waiting' ? 'Aguardar partida'
                 : timeDifference < 0 ? `Faltam ${durationLabel}` : 'Em linha';
             timeDifferenceDiv.classList.toggle('red', isLate);
             timeDifferenceDiv.classList.toggle('on-time', !isLate);
-            recordButtons.forEach(button => { button.hidden = !isLate; });
+            recordButtons.forEach(button => {
+                button.hidden = false;
+                button.textContent = isLate ? 'Registar atraso' : 'Registar notas';
+            });
             const selectedCell = document.querySelector('[data-selected-hole-time]');
             if (selectedCell) selectedCell.style.color = isLate ? 'red' : 'var(--brand-navy)';
 

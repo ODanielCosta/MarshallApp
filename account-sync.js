@@ -62,7 +62,7 @@
   recordsButton.className = 'pwa-menu-action';
   recordsButton.setAttribute('aria-haspopup', 'dialog');
   recordsButton.setAttribute('aria-controls', 'records-dialog');
-  recordsButton.innerHTML = '<span aria-hidden="true">≡</span><span><strong>Registos</strong><small>Atrasos e avisos de hoje</small></span>';
+  recordsButton.innerHTML = '<span aria-hidden="true">≡</span><span><strong>Registos</strong><small>Notas e atrasos de hoje</small></span>';
   menu.insertBefore(recordsButton, panel);
 
   function showStatus(message) {
@@ -86,6 +86,10 @@
     return `${record.tee_time.slice(0, 5)} · ${recordRoute(record)} · Buraco ${record.hole}`;
   }
 
+  function paceLabel(record) {
+    return record.delay_seconds == null ? 'A tempo' : `Atrasado +${formatLateDuration(record.delay_seconds)}`;
+  }
+
   function renderRecords(records) {
     const version = records.map(({ id, revision }) => `${id}:${revision}`).join(',');
     if (recordsList.dataset.version === version) return;
@@ -105,7 +109,8 @@
       heading.append(teeLabel, teeTime);
       const delay = document.createElement('strong');
       delay.className = 'record-late';
-      delay.textContent = `Atrasado ${formatPaceDuration(record.delay_seconds)}`;
+      delay.classList.toggle('on-time', record.delay_seconds == null);
+      delay.textContent = paceLabel(record);
       summary.append(heading, delay);
 
       const details = document.createElement('dl');
@@ -209,7 +214,7 @@
       return;
     }
     renderRecords(data);
-    $('records-status').textContent = data.length ? '' : 'Ainda não há atrasos registados hoje.';
+    $('records-status').textContent = data.length ? '' : 'Ainda não há registos hoje.';
   }
 
   function openRecords() {
@@ -220,12 +225,12 @@
   }
 
   function openRecordForm(record, edit = false) {
-    if (!currentUser) return openAccount('Entra na conta para guardar e partilhar este atraso.');
+    if (!currentUser) return openAccount('Entra na conta para guardar e partilhar este registo.');
     if (saving || recordDialog.open) return;
     draft = { record, edit, day: record.day ?? listDay, owner: currentUser.id, id: record.id ?? crypto.randomUUID() };
     recordForm.reset();
-    $('record-title').textContent = edit ? 'Editar registo' : 'Registar atraso';
-    $('record-context').textContent = `${describeRecord(record)} · Atrasado ${formatPaceDuration(record.delay_seconds)}`;
+    $('record-title').textContent = edit ? 'Editar registo' : record.delay_seconds == null ? 'Registar notas' : 'Registar atraso';
+    $('record-context').textContent = `${describeRecord(record)} · ${paceLabel(record)}`;
     $('record-buggy').value = record.buggy_number ?? '';
     $('record-warned').checked = record.warned ?? false;
     $('record-notes').value = record.notes ?? '';
@@ -239,7 +244,7 @@
   recordDialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   recordButtons.forEach(button => button.addEventListener('click', event => {
     event.stopPropagation();
-    const observation = getDelayObservation();
+    const observation = getPaceObservation();
     if (observation) openRecordForm(observation);
   }));
 
@@ -247,7 +252,7 @@
     event.preventDefault();
     if (saving || !draft || currentUser?.id !== draft.owner) return;
     if (draft.day !== getCourseClock().day) {
-      $('record-status').textContent = 'O dia mudou. Fecha este registo e volta a registar o atraso.';
+      $('record-status').textContent = 'O dia mudou. Fecha este registo e volta a registar o grupo.';
       return;
     }
     const { record, edit, owner, id } = draft;
